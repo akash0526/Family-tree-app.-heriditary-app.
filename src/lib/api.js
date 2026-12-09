@@ -1,11 +1,48 @@
-import { supabase, isCloudMode } from './supabaseClient';
-import { seedTree, SEED_PEOPLE, SEED_RELATIONSHIPS } from '../data/seed';
-
-const LS_KEY = 'vansh:tree:v1';
+import { seedTree } from '../../shared/seed.js';
 
 /* ------------------------------------------------------------------ *
- *  Local (Demo mode) helpers
+ *  Data layer.
+ *
+ *  API mode (VITE_API_URL set) → talks to the Express backend in
+ *                                /backend, which stores data in
+ *                                Supabase (or its in-memory demo store).
+ *  Demo mode (no VITE_API_URL) → data lives in this browser only.
  * ------------------------------------------------------------------ */
+
+const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+export const apiMode = Boolean(API_URL);
+
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(API_URL + path, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* non-JSON body */
+  }
+  if (!res.ok) {
+    throw new Error((data && data.error) || `API request failed (${res.status})`);
+  }
+  return data;
+}
+
+/* Ask the backend what it is running (supabase vs in-memory store). */
+export async function getHealth() {
+  if (!apiMode) return { ok: true, storage: 'local' };
+  try {
+    return await api('/api/health');
+  } catch {
+    return { ok: false };
+  }
+}
+
+/* ------------------------- Demo mode (localStorage) --------------- */
+
+const LS_KEY = 'vansh:tree:v1';
 
 function localLoad() {
   try {
@@ -27,63 +64,31 @@ function localSave(data) {
   }
 }
 
-/* ------------------------------------------------------------------ *
- *  Public API — same signatures in both modes
- * ------------------------------------------------------------------ */
+function newId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
-export const cloudMode = isCloudMode;
+/* ------------------------------ Public API ------------------------ */
 
 export async function loadTree() {
-  if (isCloudMode) {
-    const [people, rels] = await Promise.all([
-      supabase.from('people').select('*').order('name'),
-      supabase.from('relationships').select('*'),
-    ]);
-    if (people.error) throw new Error(`Supabase: ${people.error.message}`);
-    if (rels.error) throw new Error(`Supabase: ${rels.error.message}`);
-    return { people: people.data ?? [], relationships: rels.data ?? [] };
-  }
+  if (apiMode) return api('/api/tree');
   return localLoad();
 }
 
-/* Insert or update a person, then replace the relationships the form
-   manages for them (their own parents + their spouse). Relationships
-   where they ARE the parent of someone else are left untouched. */
+/* Insert or update a person, then replace the relationships this
+   form manages for them (their own parents + their spouse). */
 export async function savePerson(person, { parents = [], spouse = '' } = {}) {
-  const isNew = !person.id;
-  const record = { ...person };
-  if (isNew) record.id = newId();
-
-  if (isCloudMode) {
-    const { error } = await supabase.from('people').upsert(record);
-    if (error) throw new Error(`Supabase: ${error.message}`);
-
-    // clear relationships this form owns
-    await supabase
-      .from('relationships')
-      .delete()
-      .eq('type', 'parent')
-      .eq('person_b', record.id);
-    await supabase
-      .from('relationships')
-      .delete()
-      .eq('type', 'spouse')
-      .or(`person_a.eq.${record.id},person_b.eq.${record.id}`);
-
-    const rows = [
-      ...parents.filter(Boolean).map((pid) => ({
-        type: 'parent',
-        person_a: pid,
-        person_b: record.id,
-      })),
-      ...(spouse ? [{ type: 'spouse', person_a: record.id, person_b: spouse }] : []),
-    ];
-    if (rows.length) {
-      const { error: relErr } = await supabase.from('relationships').insert(rows);
-      if (relErr) throw new Error(`Supabase: ${relErr.message}`);
-    }
-    return record;
+  if (apiMode) {
+    const payload = { person, parents, spouse };
+    const data = person.id
+      ? await api(`/api/people/${person.id}`, { method: 'PUT', body: payload })
+      : await api('/api/people', { method: 'POST', body: payload });
+    return data.person;
   }
+
+  const record = { ...person };
+  if (!record.id) record.id = newId();
 
   const data = localLoad();
   const idx = data.people.findIndex((p) => p.id === record.id);
@@ -97,9 +102,11 @@ export async function savePerson(person, { parents = [], spouse = '' } = {}) {
         (r.type === 'spouse' && (r.person_a === record.id || r.person_b === record.id))
       )
   );
-  parents.filter(Boolean).forEach((pid) =>
-    data.relationships.push({ id: newId(), type: 'parent', person_a: pid, person_b: record.id })
-  );
+  parents
+    .filter(Boolean)
+    .forEach((pid) =>
+      data.relationships.push({ id: newId(), type: 'parent', person_a: pid, person_b: record.id })
+    );
   if (spouse) {
     data.relationships.push({ id: newId(), type: 'spouse', person_a: record.id, person_b: spouse });
   }
@@ -108,10 +115,8 @@ export async function savePerson(person, { parents = [], spouse = '' } = {}) {
 }
 
 export async function deletePerson(id) {
-  if (isCloudMode) {
-    // FKs cascade in the schema; delete person only.
-    const { error } = await supabase.from('people').delete().eq('id', id);
-    if (error) throw new Error(`Supabase: ${error.message}`);
+  if (apiMode) {
+    await api(`/api/people/${id}`, { method: 'DELETE' });
     return;
   }
   const data = localLoad();
@@ -122,30 +127,11 @@ export async function deletePerson(id) {
   localSave(data);
 }
 
-/* Insert the sample family into whatever store is active. */
+/* Load the sample family into whatever store is active. */
 export async function loadSampleTree() {
-  if (isCloudMode) {
-    const idMap = new Map(SEED_PEOPLE.map((p) => [p.id, newId()]));
-    const people = SEED_PEOPLE.map((p) => ({ ...p, id: idMap.get(p.id) }));
-    const rels = SEED_RELATIONSHIPS.map((r) => ({
-      type: r.type,
-      person_a: idMap.get(r.person_a),
-      person_b: idMap.get(r.person_b),
-    }));
-    const { error: pErr } = await supabase.from('people').insert(people);
-    if (pErr) throw new Error(`Supabase: ${pErr.message}`);
-    const { error: rErr } = await supabase.from('relationships').insert(rels);
-    if (rErr) throw new Error(`Supabase: ${rErr.message}`);
+  if (apiMode) {
+    await api('/api/tree/sample', { method: 'POST' });
     return;
   }
   localSave(seedTree());
-}
-
-export function resetDemoTree() {
-  localSave(seedTree());
-}
-
-function newId() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }

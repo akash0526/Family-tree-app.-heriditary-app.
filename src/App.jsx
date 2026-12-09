@@ -2,7 +2,7 @@ import React from 'react';
 import TreeView from './components/TreeView';
 import ProfileModal from './components/ProfileModal';
 import PersonFormModal from './components/PersonFormModal';
-import { cloudMode, loadTree, savePerson, deletePerson, loadSampleTree } from './lib/api';
+import { apiMode, getHealth, loadTree, savePerson, deletePerson, loadSampleTree } from './lib/api';
 
 export default function App() {
   const [people, setPeople] = React.useState([]);
@@ -10,6 +10,7 @@ export default function App() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
+  const [storage, setStorage] = React.useState('');
 
   const [selectedId, setSelectedId] = React.useState(null);
   const [formState, setFormState] = React.useState(null); // {person|null}
@@ -32,6 +33,27 @@ export default function App() {
   React.useEffect(() => {
     refresh();
   }, [refresh]);
+
+  React.useEffect(() => {
+    if (!apiMode) return;
+    let alive = true;
+    getHealth().then((h) => {
+      if (alive && h && h.ok) setStorage(h.storage || '');
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const banner = apiMode
+    ? `Connected to the Vansh API — every change syncs to the backend${
+        storage === 'memory'
+          ? ' (running with the built-in demo store; add Supabase credentials to backend/.env to persist)'
+          : storage === 'supabase'
+            ? ' and Supabase.'
+            : '.'
+      }`
+    : 'Demo mode — data is saved in this browser only. Set VITE_API_URL in .env to use the backend API.';
 
   const handleSave = async (record, rels) => {
     try {
@@ -79,8 +101,8 @@ export default function App() {
         </div>
 
         <div className="toolbar__actions">
-          <span className={`mode-pill mode-pill--${cloudMode ? 'cloud' : 'local'}`}>
-            {cloudMode ? '☁ Supabase' : '💾 Demo mode'}
+          <span className={`mode-pill mode-pill--${apiMode ? 'cloud' : 'local'}`}>
+            {apiMode ? `☁ API${storage ? ` · ${storage}` : ''}` : '💾 Demo mode'}
           </span>
           <button className="btn btn--primary" onClick={() => setFormState({ person: null })}>
             + Add person
@@ -88,11 +110,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className={`banner banner--${cloudMode ? 'cloud' : 'local'}`}>
-        {cloudMode
-          ? 'Connected to Supabase — changes sync to your database.'
-          : 'Demo mode — data is saved in this browser only. Add your Supabase keys to .env to sync across devices.'}
-      </div>
+      <div className={`banner banner--${apiMode ? 'cloud' : 'local'}`}>{banner}</div>
 
       {error && (
         <div className="banner banner--error" role="alert">
