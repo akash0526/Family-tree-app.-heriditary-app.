@@ -1,0 +1,34 @@
+# Render blueprint — deploys BOTH services from this repo.
+# In the Render dashboard: New → Blueprint → point at this repo.
+#
+#   vansh-api            Node web service  (Express → Supabase)
+#   vansh-family-tree    Static site       (React build)
+services:
+  # ---------- backend ----------
+  - type: web
+    name: vansh-api
+    runtime: node
+    buildCommand: cd backend && npm install
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Set these in the Render dashboard (Environment tab):
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+  # ---------- frontend ----------
+  - type: web
+    name: vansh-family-tree
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    staticPublishIndex: index.html
+    envVars:
+      # Baked in at build time. After the API service is live, set its URL
+      # here (e.g. https://vansh-api.onrender.com) and redeploy.
+      - key: VITE_API_URL
+        sync: false
