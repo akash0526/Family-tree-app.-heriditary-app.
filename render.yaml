@@ -1,0 +1,16 @@
+# Render blueprint — deploys the app as a static site.
+# In the Render dashboard: New → Blueprint → point at this repo.
+services:
+  - type: web
+    name: vansh-family-tree
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    staticPublishIndex: index.html
+    envVars:
+      # Baked in at build time — set these in the Render dashboard
+      # (Environment → Add Environment Variable), then trigger a deploy.
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
