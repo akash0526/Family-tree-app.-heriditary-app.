@@ -1,0 +1,8 @@
+.main { width: min(100% - 32px, 580px); padding-block: clamp(28px, 8vw, 88px); }
+.card { padding: clamp(18px, 5vw, 34px); }
+.card h1 { margin-top: 10px; font-size: clamp(2rem, 7vw, 3rem); }
+.copy { margin-top: 14px; color: var(--subtle); overflow-wrap: anywhere; }
+.actions { display: grid; gap: 8px; margin-top: 18px; }
+.actions button { justify-content: flex-start; padding-inline: 14px; }
+.notice { margin-top: 16px; padding: 11px 13px; border-radius: 9px; background: var(--lavender); color: var(--violet-ink); font-size: .9rem; }
+.note { margin-top: 13px; color: var(--subtle); font-size: .82rem; }

@@ -1,0 +1,18 @@
+.language {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: var(--subtle);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.language select {
+  width: auto;
+  min-width: 91px;
+  padding-inline: 8px;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 1rem;
+}

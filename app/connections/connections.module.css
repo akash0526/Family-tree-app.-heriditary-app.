@@ -1,0 +1,18 @@
+.main { width: min(100% - 32px, 670px); padding-block: clamp(24px, 6vw, 62px); }
+.card { padding: clamp(17px, 4vw, 30px); }
+.card + .card { margin-top: 14px; }
+.card h1 { margin-top: 8px; font-size: clamp(2rem, 7vw, 3.2rem); }
+.copy { color: var(--subtle); margin-top: 9px; overflow-wrap: anywhere; }
+.form { display: grid; gap: 13px; margin-top: 18px; }
+.form label { display: grid; gap: 4px; font-size: .9rem; font-weight: 700; }
+.form button { justify-self: start; }
+.notice { margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: var(--lavender); color: var(--violet-ink); font-size: .91rem; }
+.list { list-style: none; display: grid; gap: 8px; margin: 12px 0 0; padding: 0; }
+.item { min-width: 0; padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--canvas); scroll-margin-top: 10px; }
+.item strong, .item p { overflow-wrap: anywhere; }
+.itemHeader { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.small { color: var(--subtle); font-size: .81rem; }
+.copyRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
+.copyRow input { font-size: .83rem; }
+.nameTag { margin-block: 14px 4px; padding: 12px; background: var(--lavender); border-radius: 10px; color: var(--violet-ink); overflow-wrap: anywhere; }
+.actionRow { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
