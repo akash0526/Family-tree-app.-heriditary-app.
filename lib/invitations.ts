@@ -3,10 +3,20 @@ export const displayNameLimit = 80;
 export const relationshipKinds = ['parent', 'child', 'sibling', 'partner', 'grandparent', 'grandchild'] as const;
 export type RelationshipKind = typeof relationshipKinds[number];
 
-export type InviteDetails = { inviter_name: string; relation: RelationshipKind };
+// Relation labels from INVITER'S perspective (what the inviter claims to be to the recipient)
+export const inviterRelationLabels: Record<RelationshipKind, string> = {
+  parent: "I'm their parent",
+  child: "I'm their child",
+  sibling: "I'm their sibling",
+  partner: "I'm their partner",
+  grandparent: "I'm their grandparent",
+  grandchild: "I'm their grandchild",
+};
+
+export type InviteDetails = { inviter_name: string; relation: RelationshipKind; is_shareable?: boolean };
 export type ConnectionsHome = {
   display_name: string | null;
-  pending: { id: string; email: string; relation: RelationshipKind; expires_at: string }[];
+  pending: { id: string; email: string | null; relation: RelationshipKind; expires_at: string; is_shareable?: boolean }[];
   connections: { id: string; name: string; relation: RelationshipKind }[];
 };
 
@@ -34,4 +44,12 @@ export function isDistantRelationship(kind: RelationshipKind) {
 export function inviteDisplayName(user: { user_metadata: Record<string, unknown> }) {
   const name = user.user_metadata.full_name;
   return typeof name === 'string' ? name.trim().slice(0, displayNameLimit) : '';
+}
+
+export function sanitizeDisplayName(name: string): string {
+  return name
+    .trim()
+    .slice(0, displayNameLimit)
+    .replace(/[<>\"'&]/g, '')
+    .replace(/\s+/g, ' ');
 }

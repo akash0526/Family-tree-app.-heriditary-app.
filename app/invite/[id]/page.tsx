@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Private invitation · Family Atlas',
 
 function statusMessage(status: string | string[] | undefined) {
   switch (status) {
-    case 'failed': return 'Sign-in wasn’t completed. Try again with the invited account.';
+    case 'failed': return 'Sign-in wasn’t completed. Try again.';
     case 'sign-out-failed': return 'We couldn’t sign you out. Please try again.';
     case 'invalid': return 'Enter a display name between 1 and 80 characters.';
     case 'confirm-failed': return 'We couldn’t confirm this invitation. Please try again.';
@@ -34,6 +34,7 @@ export default async function InvitationPage({ params, searchParams }: {
   const result = auth && user ? await auth.rpc('atlas_read_invite', { p_id: id }) : null;
   const invite = result?.data as InviteDetails | null | undefined;
   const status = statusMessage((await searchParams).status);
+  const isShareable = invite?.is_shareable;
 
   return <div className={styles.atlas}>
     <header className={styles.bar}><div className={styles.barInner}>
@@ -48,7 +49,11 @@ export default async function InvitationPage({ params, searchParams }: {
         {!id ? <p className={flow.notice}>This invitation link isn’t valid.</p>
           : !settings ? <p className={flow.notice}>Invitations aren’t configured in this environment.</p>
           : !user ? <>
-            <p className={flow.copy}>Sign in with the email address this link was sent to. The invitation details are private until you sign in.</p>
+            {isShareable ? (
+              <p className={flow.copy}>Sign in with any verified email address. The invitation details are private until you sign in.</p>
+            ) : (
+              <p className={flow.copy}>Sign in with the email address this link was sent to. The invitation details are private until you sign in.</p>
+            )}
             <ProviderButtons invitation={id} providers={settings.providers} />
           </> : result?.error ? <p className={flow.notice} role="alert">We couldn’t load invitations right now.</p>
             : invite ? <>
