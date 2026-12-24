@@ -1,0 +1,73 @@
+name: CI
+
+# The repository documents five verification commands in the README and enforced none of
+# them. Every critical finding in the December 2026 review — the broken shareable-invite
+# constraint, the localhost sitemap, the skippable browser test with a stale assertion — would
+# have failed a job like this one.
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, types, unit and database tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # `npm ci` also proves package-lock.json matches package.json, and engines.node is
+      # checked here: the suite needs Node's type stripping (>=22.14).
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Applies every file in supabase/migrations in name order, so a new migration cannot be
+      # skipped the way the shareable one was (tests/invitations-db.test.mts).
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Browser tests (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both modes have to run. Without ATLAS_TEST_AUTH the OAuth specs skip, and the mode
+        # that actually exercises them was never running in CI — which is how a stale text
+        # assertion sat in tests/invitations.spec.ts unnoticed.
+        include:
+          - mode: no credentials
+            auth: '0'
+          - mode: synthetic provider
+            auth: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          ATLAS_TEST_AUTH: ${{ matrix.auth }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.mode }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
