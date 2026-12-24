@@ -281,14 +281,14 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
                 <button type="button" className={`${styles.secondary} ${oak.profileLink}`} onClick={() => profileHeading.current?.focus()}>About {focus.name} <span aria-hidden="true">↓</span></button>
               </div>
             </div>
-            {!living && <>
+            {!living && <div className={scroll.choose}>
               <ScrollModePicker value={mode} onChange={chooseMode} />
               <TreeLookPicker value={look} onChange={(next) => {
                 setLook(next);
                 const option = lookOptions.find((entry) => entry.id === next);
                 if (option) setNotice(`${option.label}. ${option.line}`);
               }} />
-            </>}
+            </div>}
             <OakCanvas movement={movement} onHome={backToMe} living={living} mode={living ? 'free' : mode} look={living ? 'paper' : look} focus={focus.id} ink={living ? undefined : ink}
               onStep={scrollStep} onView={(view) => { setDepth(view.depth); setLanded(view.nearest); }} onRest={(nearest) => setLanded(nearest)}
               renderPerson={(id) => <PersonCard person={person(id)} caption={caption(id)} captionLang={locale}
@@ -299,7 +299,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
                 {invite ? <>{invite.name}<small>{invite.status === 'pending' ? 'Practice invite pending' : isDistant(invite.kind) ? 'Claimed · links unconfirmed' : 'Claimed in preview'}</small></> : <span lang={locale}>{kinshipLabel(inviteKind, locale)}</span>}
               </button>,
             } : undefined} />
-            {!living && <>
+            {!living && <div className={scroll.follow}>
               {mode === 'generations' && <GenerationRail bands={bands} index={band} anchor={anchorIndex} name={nameOf} onJump={goToBand} />}
               {mode === 'thread' && (thread
                 ? <ThreadRail stops={thread.hops.map(({ personId }) => nameOf(personId))} index={step} onJump={(at) => goToStep(at)}
@@ -308,7 +308,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
               {mode === 'inertia' && <LandedLine name={landed ? nameOf(landed) : null} relation={landed ? caption(landed) : null} />}
               {mode === 'peel' && <DepthGauge depth={depth} />}
               <TrailStrip ids={trail} name={nameOf} onSelect={(id) => select(id, true)} />
-            </>}
+            </div>}
           </section>
 
           <div className={oak.side}>

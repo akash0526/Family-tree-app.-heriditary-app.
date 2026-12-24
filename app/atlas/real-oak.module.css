@@ -137,3 +137,12 @@
   .node { transition: none; }
   .spotlight, .ink { animation: none; }
 }
+
+/* Paired with the `order` rules in tree-controls.module.css: the panel becomes a column so the
+   pickers and rails can be re-stacked below the canvas on narrow screens. Desktop order is
+   unchanged, because nothing here sets an order outside that media query. */
+@media (max-width: 700px) {
+  .mapPanel { display: flex; flex-direction: column; }
+  .mapPanel > .viewport { order: 1; }
+  .mapPanel > .controls { order: 2; }
+}

@@ -178,10 +178,21 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
     const began = performance.now();
     function frame(now: number) {
       const progress = Math.min(1, (now - began) / 420);
-      const t = progress * progress * (3 - 2 * progress);
-      commit({ x: start.x + (target.x - start.x) * t, y: start.y + (target.y - start.y) * t,
-        zoom: start.zoom * (target.zoom / start.zoom) ** t }, element);
-      flight.current = progress < 1 ? requestAnimationFrame(frame) : null;
+      if (progress < 1) {
+        const t = progress * progress * (3 - 2 * progress);
+        commit({ x: start.x + (target.x - start.x) * t, y: start.y + (target.y - start.y) * t,
+          zoom: start.zoom * (target.zoom / start.zoom) ** t }, element);
+        flight.current = requestAnimationFrame(frame);
+        return;
+      }
+      // Commit the destination itself, not the interpolation evaluated at t = 1.
+      // `start + (target - start) * 1` is *not* `target` in floating point: the subtraction
+      // rounds, so easing "back to me" left the camera a few thousandths of a pixel off, and
+      // how far off depended on where the previous animation had got to. Two trips home were
+      // therefore not guaranteed to end in the same place. The guarantee the panel makes to a
+      // visitor — press this and you are exactly where you started — has to be exact.
+      flight.current = null;
+      commit(target, element);
     }
     flight.current = requestAnimationFrame(frame);
   }, [commit, stop]);

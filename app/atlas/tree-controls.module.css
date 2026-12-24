@@ -50,3 +50,12 @@ button[data-on] .railDot { background: var(--violet); border-color: var(--violet
   .rail { flex-direction: column; }
   .rail button { width: 100%; }
 }
+
+/* On a phone the tree has to be the first thing you see: it is ~63% of the screen and the card
+   you start on sits at its centre, so anything stacked above it pushes the family off-screen.
+   The choices move below instead — still reachable, never in the way. */
+@media (max-width: 700px) {
+  .choose { order: 3; }
+  .follow { order: 4; }
+  .picker { margin-bottom: 10px; }
+}
