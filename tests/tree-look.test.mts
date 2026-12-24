@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { extendInk, inkPath, isLook, lookOptions, nearness, screenDistance, treeLookKey } from '../lib/tree-look.ts';
 
 test('the looks are ordered with the untouched treatment first', () => {
-  assert.deepEqual(lookOptions.map((option) => option.id), ['paper', 'depth', 'ink', 'spotlight', 'living']);
+  assert.deepEqual(lookOptions.map((option) => option.id), ['paper', 'depth', 'ink', 'spotlight', 'lineage', 'living']);
   assert.equal(lookOptions[0].id, 'paper', 'the default must be what the page already looked like');
   const lines = new Set(lookOptions.map((option) => option.line));
   assert.equal(lines.size, lookOptions.length, 'two looks describe themselves identically');

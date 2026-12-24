@@ -5,7 +5,7 @@ import type { Point } from './oak-layout.ts';
  * a movement model decides what a gesture does, a look decides what the tree *looks like while
  * you are doing it*. Every combination has to work, so neither layer may assume the other.
  */
-export type Look = 'paper' | 'depth' | 'ink' | 'spotlight' | 'living';
+export type Look = 'paper' | 'depth' | 'ink' | 'spotlight' | 'lineage' | 'living';
 
 export type LookOption = { id: Look; label: string; line: string };
 
@@ -14,6 +14,7 @@ export const lookOptions: readonly LookOption[] = [
   { id: 'depth', label: 'Depth of field', line: 'People you are not looking at soften, the way a photograph does.' },
   { id: 'ink', label: 'Ink trail', line: 'The route you have taken is drawn in ink behind you, and it stays.' },
   { id: 'spotlight', label: 'Spotlight', line: 'A pool of light follows the person you are with; the rest of the canopy recedes.' },
+  { id: 'lineage', label: 'Bloodline', line: 'The line that connects them to you stays lit; everyone you are not related to here fades back.' },
   { id: 'living', label: 'Living type', line: 'Panels and labels ease into place as you scroll, using the browser’s own scroll timeline.' },
 ];
 

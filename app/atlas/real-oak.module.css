@@ -146,3 +146,10 @@
   .mapPanel > .viewport { order: 1; }
   .mapPanel > .controls { order: 2; }
 }
+
+/* Bloodline: only ever dims when a route was actually found. Without `data-path` the visitor sees
+   the ordinary tree, because silently greying out everyone would read as a broken page rather
+   than as "there is no recorded link between these two". */
+.lineage { fill: none; stroke: rgba(255, 214, 128, .92); stroke-width: 4.2; stroke-linecap: round; filter: drop-shadow(0 0 7px rgba(255, 203, 108, .5)); animation: inkDraw .9s ease-out; }
+.viewport[data-look="lineage"][data-path] .node:not([data-lineage]) { opacity: .32; filter: saturate(.45); }
+.viewport[data-look="lineage"][data-path] .node[data-lineage] button { border-color: rgba(255, 219, 140, .8); box-shadow: 0 4px 14px rgba(255, 199, 92, .22), 0 3px 8px #182b1c65; }

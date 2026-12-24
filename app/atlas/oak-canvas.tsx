@@ -61,7 +61,7 @@ function pair(points: Map<number, Point>) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
 }
 
-export default function OakCanvas({ movement, renderPerson, onHome, living = false, marker, mode = 'free', look = 'paper', focus, ink, onStep, onView, onRest }: {
+export default function OakCanvas({ movement, renderPerson, onHome, living = false, marker, mode = 'free', look = 'paper', focus, ink, lineage, onStep, onView, onRest }: {
   movement: Movement | null;
   renderPerson: (id: string) => ReactNode;
   onHome: () => void;
@@ -75,6 +75,8 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
   focus?: string;
   /** Ids in the order they were visited; the ink trail is drawn through them. */
   ink?: readonly string[];
+  /** The actual line of kinship from the anchor person to whoever is in focus. */
+  lineage?: readonly string[];
   /** Generations and thread modes turn a wheel notch into one step. */
   onStep?: (delta: number) => void;
   /** Reported only when something a listener can see actually changes, so a drag does not re-render the panel sixty times a second. */
@@ -414,6 +416,13 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
   const inkTrail = ink && ink.length > 1
     ? inkPath(ink.map((id) => oakPeople[id]).filter((point): point is Point => Boolean(point)), ink.length - 1)
     : '';
+  // The bloodline is a route through the graph, so it can be a real path rather than a style:
+  // lighting the cards along it and drawing the line between them is what makes the connection
+  // legible instead of merely implied.
+  const onPath = lineage && lineage.length > 1 ? new Set(lineage) : null;
+  const lineageTrail = onPath
+    ? inkPath(lineage!.map((id) => oakPeople[id]).filter((point): point is Point => Boolean(point)), lineage!.length - 1)
+    : '';
 
   function revealOnFocus(event: React.FocusEvent<HTMLDivElement>) {
     if (!(event.target instanceof HTMLElement) || !event.target.matches(':focus-visible')) return;
@@ -427,7 +436,7 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
 
   return <>
     <div ref={viewport} className={`${styles.viewport}${living ? ` ${livingStyles.viewport}` : ''}`}
-      data-dragging={dragging || undefined} data-distance={distance} data-mode={mode} data-look={look}
+      data-dragging={dragging || undefined} data-distance={distance} data-mode={mode} data-look={look} data-path={onPath ? 'lit' : undefined}
       tabIndex={0} role="region" aria-label="Scrollable family tree" aria-describedby="oak-help"
       onKeyDown={keydown} onPointerDown={down} onPointerMove={move} onPointerUp={end}
       onPointerCancel={end} onLostPointerCapture={end} onClickCapture={(event) => {
@@ -440,6 +449,7 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
         <svg viewBox={`0 0 ${scene.width} ${scene.height}`} className={`${styles.branches}${living ? ` ${livingStyles.wires}` : ''}`} aria-hidden="true">
           {branches.map(({ key, d }) => <g key={key}><path className={styles.shadow} d={d}/><path className={styles.descendant} d={d}/></g>)}
           {marker?.confirmedDirect && <path className={livingStyles.inviteWire} d={`M${marker.anchor.x},${marker.anchor.y} Q${marker.position.x},${marker.anchor.y} ${marker.position.x},${marker.position.y}`} />}
+          {lineageTrail && <path className={styles.lineage} d={lineageTrail} aria-hidden="true" />}
           {inkTrail && <path className={styles.ink} d={inkTrail} aria-hidden="true" />}
           {couples.map(({ key, a, b, center }) => {
             const d = `M${a.x},${a.y} H${b.x}`;
@@ -451,7 +461,7 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
         {look === 'spotlight' && focusPoint && <div className={styles.spotlight} aria-hidden="true" style={{ left: focusPoint.x, top: focusPoint.y }} />}
         {branchLabels.map(({ name, x, y }) => <span key={name} className={styles.branchLabel} aria-hidden="true" style={{ left: x, top: y }}>{name}</span>)}
         {Object.entries(oakPeople).map(([id, { x, y }]) => <div key={id} className={styles.node}
-          data-near={nearness(screenDistance({ x, y }, camera))}
+          data-near={nearness(screenDistance({ x, y }, camera))} data-lineage={onPath?.has(id) || undefined}
           style={{ left: x - cardSize.width / 2, top: y - cardSize.height / 2, width: cardSize.width }}
           onFocus={revealOnFocus}>{renderPerson(id)}</div>)}
         {marker && <div className={livingStyles.marker} style={{ left: marker.position.x, top: marker.position.y }} onFocus={revealOnFocus}>{marker.content}</div>}

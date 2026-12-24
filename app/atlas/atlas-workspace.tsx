@@ -293,6 +293,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
               onStep={scrollStep} onView={(view) => { setDepth(view.depth); setLanded(view.nearest); }} onRest={(nearest) => setLanded(nearest)}
               renderPerson={(id) => <PersonCard person={person(id)} caption={caption(id)} captionLang={locale}
                 active={id === focus.id} reveal={living || mode !== 'peel' ? 3 : depth.reveal} onSelect={() => select(id)} />}
+              lineage={look === 'lineage' && focus.id !== startingPerson ? threadTo(focus.id, [startingPerson])?.hops.map(({ personId }) => personId) : undefined}
               marker={living ? {
               anchor, position: slot, confirmedDirect: invite?.status === 'confirmed' && !isDistant(invite.kind),
               content: <button type="button" data-status={invite?.status} onClick={() => setInviteModal(invite ? 'status' : 'compose')}>
