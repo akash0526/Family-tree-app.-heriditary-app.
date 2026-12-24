@@ -1,8 +1,13 @@
 # UI libraries considered for the Family Atlas tree canvas
 
-Researched 2026-12-24 against GitHub's API and the npm registry. Star counts, licences and
-last-push dates were read from the repos; unpacked sizes from the registry. Nothing here is
-adopted yet — this is the shortlist and the reasoning, so a decision can be reviewed.
+Researched 2026-12-24. Every repository named here was read from the GitHub API (stars, licence,
+last push, archived flag) and every package from the npm registry (version, declared licence,
+`dist.unpackedSize`), on that date. Nothing is adopted yet — this is the shortlist and the
+reasoning, so the choice can be reviewed.
+
+`unpackedSize` is disk footprint after install, not bytes shipped: `lucide-react` and `pixi.js`
+look enormous there and ship far less once tree-shaken. It is still a fair tiebreaker for the
+small libraries, which are what actually get adopted.
 
 ## The honest verdict first
 
