@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -29,8 +30,17 @@ export default function GlobalError({
       <body>
         <div className="container">
           <h1>Application Error</h1>
-          <p>Something unexpected happened. The team has been notified.</p>
+          <p>
+            Something unexpected happened. Nothing has been reported to us automatically —
+            refreshing is safe, and if it keeps happening please contact us with the reference
+            below.
+          </p>
           <button onClick={reset} className="primary">Refresh Page</button>
+          {error.digest ? (
+            <p style={{ marginTop: '1rem', fontSize: '0.8rem', color: '#526057' }}>
+              Reference: <code>{error.digest}</code>
+            </p>
+          ) : null}
           <p style={{ marginTop: '1rem', fontSize: '0.875rem', color: '#526057' }}>
             Or <Link href="/" className="secondary">go back to the atlas</Link>
           </p>
