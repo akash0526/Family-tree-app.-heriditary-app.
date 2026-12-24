@@ -120,6 +120,49 @@ The module never infers what the data does not state:
 If a fallback path can't be resolved to recorded edges, the result is `unknown` — a partially
 translated chain would read like a derivation the data supports.
 
+## The two interaction layers on the tree canvas
+
+`lib/tree-motion.ts` (what a gesture *does*) and `lib/tree-look.ts` (what the canvas *looks like*
+while it does it) are deliberately independent, because they are offered to the visitor as two
+separate choices: five scroll models × six treatments. Neither may assume anything about the other.
+
+- **`free` and `paper` are no-ops by construction.** The default pair must render exactly the
+  canvas that existed before these modules did: every treatment rule in
+  `app/atlas/real-oak.module.css` is qualified by `.viewport[data-look="…"]` except one
+  properties-only `transition` on `.node`, which cannot change anything under `paper` because
+  `paper` alters neither `opacity` nor `filter`; and `free` keeps the original wheel/drag/arrow
+  handling. If a new option needs the default to change, it is the wrong place for it.
+- The Living Tree page forces `mode="free" look="paper"` and renders neither picker. That page is a
+  privacy demo; an experiment selector on top of someone's real relative would read as a toy.
+- Preferences persist in `localStorage` (`atlas-tree-scroll`, `atlas-tree-look`) through
+  `useSyncExternalStore`, following the shape of `app/relationship-language.tsx`: module cache,
+  change event, try/catch around storage, and a **server snapshot that is the default** so hydration
+  never disagrees with the prerendered HTML.
+
+Camera invariants worth knowing before editing `app/atlas/oak-canvas.tsx`:
+
+- `glide()` commits its destination **verbatim** on the last frame rather than the interpolation
+  evaluated at `t = 1`. `start + (target - start) * 1` is not `target` in floating point — the
+  subtraction rounds first — so "Back to me puts you exactly where you started" was false by a
+  few thousandths of a pixel, and by how much depended on which frame a new gesture began in.
+- Distance-dependent effects are measured in **screen** pixels (`screenDistance`), not scene units,
+  or blur reads as a bug the moment a visitor zooms out to the canopy. They are bucketed
+  (`here`/`near`/`far`) instead of interpolated: a dozen cards rewriting an inline `filter` every
+  pointermove is waste, and CSS can transition three states for free.
+- The wheel listener lives in its own effect keyed on `[commit, stop, mode]`. Merging it into the
+  mount effect means choosing a scroll model snaps the camera back to the start of the tree.
+- `generations` and `thread` spend the vertical axis on stepping, so they need a touch swipe
+  accumulator (`pull`, 56px) — touch devices emit no `wheel` events and the modes would simply be
+  dead on a phone.
+- Below 700px the panel is a flex column and the pickers are ordered *after* the canvas. Stacked
+  above, they push a 63svh canvas below the fold, and the card you start on sits at its centre.
+
+One testing lesson, because it will bite again: `commit()` publishes camera state every frame, so
+the `Zoom level` output reaches its final percentage well before a pan finishes. Any assertion that
+wants a settled view must wait for two identical consecutive reads (`atRest` in
+`tests/atlas.spec.ts`) — otherwise it is capturing a frame from mid-animation and exact comparisons
+against it are a race.
+
 ## Tests
 
 - `npm test` runs `tests/*.test.mts` by glob, so a new file is picked up without editing the
