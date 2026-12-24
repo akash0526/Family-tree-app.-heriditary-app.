@@ -88,9 +88,10 @@ function direct(step: Step, from: AtlasPerson): RelationshipKey {
 }
 
 function recognize(steps: Step[], viewer: AtlasPerson): RelationshipKey | undefined {
+  const last = steps.at(-1);
+  if (!last) return;
   const form = steps.map(({ relation }) => relation).join('/');
   const first = steps[0];
-  const last = steps.at(-1)!;
   const person = last.person;
   if (steps.length === 1) return direct(first, viewer);
   switch (form) {
@@ -128,8 +129,11 @@ const expandable = new Set(['parent', 'child', 'partner', 'parent/parent', 'part
 /** Supply only people and links the viewer is permitted to see. */
 export function deriveKinships(graph: AtlasGraph, from: string, to: string): Kinship[] {
   const people = new Map(graph.people.map((person) => [person.id, person]));
-  const viewer = people.get(from);
-  if (!viewer || !people.has(to)) return [{ key: 'unknown' }];
+  const foundViewer = people.get(from);
+  if (!foundViewer || !people.has(to)) return [{ key: 'unknown' }];
+  // Named with an explicit type rather than relying on the check above: `visit` below is a
+  // hoisted declaration, and TypeScript does not carry a narrowing into one.
+  const viewer: AtlasPerson = foundViewer;
   if (from === to) return [{ key: 'self' }];
   const trees = new Set(graph.trees.map(({ id }) => id));
   const adjacency = new Map<string, Step[]>();
@@ -152,7 +156,7 @@ export function deriveKinships(graph: AtlasGraph, from: string, to: string): Kin
       if (visited.has(step.person.id)) continue;
       const path = [...trail, step];
       if (step.person.id === to) {
-        const key = recognize(path, viewer!);
+        const key = recognize(path, viewer);
         if (key) matches.set(key, Math.min(path.length, matches.get(key) ?? Infinity));
       } else {
         const form = prefix ? `${prefix}/${step.relation}` : step.relation;
@@ -168,10 +172,18 @@ export function deriveKinships(graph: AtlasGraph, from: string, to: string): Kin
 
   const path = findConnection(graph, from, to);
   if (!path) return [{ key: 'unknown' }];
-  return [{ key: 'path', steps: path.slice(1).map((hop, index) => {
-    const prior = people.get(path[index].personId)!;
-    // If the path crosses a partnership, preserve the recorded marriage status.
-    const step = adjacency.get(prior.id)!.find(({ person, relation }) => person.id === hop.personId && relation === hop.via)!;
-    return direct(step, prior);
-  }) }];
+  // Each hop is labelled by the link as recorded between that pair, so a path crossing a
+  // partnership keeps its recorded marriage status. If a hop cannot be matched to a stored
+  // edge, the whole fallback is worse than saying "unknown": a partially translated chain
+  // reads like a derivation the data supports.
+  const steps: RelationshipKey[] = [];
+  for (let index = 1; index < path.length; index++) {
+    const prior = people.get(path[index - 1].personId);
+    const hop = path[index];
+    if (!prior) return [{ key: 'unknown' }];
+    const step = (adjacency.get(prior.id) ?? []).find(({ person, relation }) => person.id === hop.personId && relation === hop.via);
+    if (!step) return [{ key: 'unknown' }];
+    steps.push(direct(step, prior));
+  }
+  return [{ key: 'path', steps }];
 }

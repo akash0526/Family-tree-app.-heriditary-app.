@@ -20,6 +20,23 @@ import livingStyles from './living-tree.module.css';
 
 const people = new Map(sampleAtlas.people.map((person) => [person.id, person]));
 const startingPerson = 'mira';
+/**
+ * Every caption on the canvas and in the side panel is measured from the demo's anchor
+ * person, not from whoever is selected. Saying "Relationship to you" while the sample data
+ * is Mira's family asserted something untrue, so the label names the anchor instead — the
+ * same wording the practice-invite dialog already uses ("Relationship to Mira Wren").
+ */
+const viewerName = people.get(startingPerson)?.name ?? 'Mira Wren';
+const unknownPerson: AtlasPerson = { id: 'unknown', name: 'Unknown person', initials: '—', bio: 'This person is not in the sample tree.' };
+
+/**
+ * Canvas and list ids always come from `sampleAtlas`, so a miss is a data bug rather than
+ * user input — but rendering a placeholder keeps that bug inside the tree instead of
+ * turning it into a blank page for everyone looking at it.
+ */
+function person(id: string): AtlasPerson {
+  return people.get(id) ?? unknownPerson;
+}
 const relationshipsToViewer = new Map(sampleAtlas.people.map(({ id }) => [id, deriveKinships(sampleAtlas, startingPerson, id)]));
 type Trace = { path: Hop[] | null; error?: string };
 
@@ -53,7 +70,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const finderHeading = useRef<HTMLHeadingElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
-  const focus = people.get(selected)!;
+  const focus = person(selected);
   const relatives = new Map(neighborsOf(sampleAtlas, focus.id)
     .filter(({ relation }) => relation !== 'sibling')
     .map(({ person, relation }) => [person.id, relation]));
@@ -63,7 +80,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
   const invite = demoInvites[invitationKey(selected, inviteKind)];
   const anchor = oakPeople[selected];
   const slot = invitationPoint(anchor, inviteKind);
-  const namesFor = (relation: 'parent' | 'child') => Array.from(relatives, ([id, kind]) => kind === relation ? people.get(id)!.name : '').filter(Boolean);
+  const namesFor = (relation: 'parent' | 'child') => Array.from(relatives, ([id, kind]) => kind === relation ? person(id).name : '').filter(Boolean);
 
   useEffect(() => {
     if (finderOpen) finderHeading.current?.focus();
@@ -88,7 +105,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
     const found = findConnection(sampleAtlas, from, to);
     setTrace({ path: found, error: found ? undefined : 'No shared connection found in this preview.' });
     if (found) {
-      setNotice(`Found a connection between ${people.get(from)!.name} and ${people.get(to)!.name}.`);
+      setNotice(`Found a connection between ${person(from).name} and ${person(to).name}.`);
     }
   }
 
@@ -99,7 +116,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
   function select(id: string, returnToMap = false) {
     setSelected(id);
     setMovement({ id });
-    setNotice(`Viewing ${people.get(id)!.name}.`);
+    setNotice(`Viewing ${person(id).name}.`);
     if (returnToMap) mapHeading.current?.focus();
   }
 
@@ -178,7 +195,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
                 {invite ? <>{invite.name}<small>{invite.status === 'pending' ? 'Practice invite pending' : isDistant(invite.kind) ? 'Claimed · links unconfirmed' : 'Claimed in preview'}</small></> : <span lang={locale}>{kinshipLabel(inviteKind, locale)}</span>}
               </button>,
             } : undefined} renderPerson={(id) =>
-              <PersonCard person={people.get(id)!} caption={caption(id)} captionLang={locale} active={id === focus.id} onSelect={() => select(id)} />
+              <PersonCard person={person(id)} caption={caption(id)} captionLang={locale} active={id === focus.id} onSelect={() => select(id)} />
             } />
           </section>
 
@@ -190,7 +207,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
                 <div><h2 id="profile-title" ref={profileHeading} tabIndex={-1}>{focus.name}</h2><p>{families.join(' · ')}</p></div>
               </div>
               <p className={oak.viewerRelation} lang={locale}>
-                <span>{locale === 'ne' ? 'तपाईंसँगको नाता' : 'Relationship to you'}</span>
+                <span>{locale === 'ne' ? `${viewerName} सँगको नाता` : `Relationship to ${viewerName}`}</span>
                 <strong>{(relationshipsToViewer.get(focus.id) ?? []).map((term) => formatKinship(term, locale)).join(' · ')}</strong>
               </p>
               <p className={styles.bio}>{focus.bio}</p>
@@ -203,7 +220,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
                 <h3>Follow this branch</h3>
                 <ul role="list">{Array.from(relatives.keys(), (id) => <li key={id}>
                   <button type="button" onClick={() => select(id, true)}>
-                    <span><strong>{people.get(id)!.name}</strong><small lang={locale}>{caption(id)}</small></span>
+                    <span><strong>{person(id).name}</strong><small lang={locale}>{caption(id)}</small></span>
                     <span aria-hidden="true">→</span>
                   </button>
                 </li>)}</ul>
@@ -219,7 +236,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
             <details className={`${styles.panel} ${oak.people}`}>
               <summary>Everyone in the tree</summary>
               <ul role="list">{sampleAtlas.people.map(({ id }) => <li key={id}>
-                <PersonCard person={people.get(id)!} caption={caption(id)} captionLang={locale} active={id === focus.id} onSelect={() => select(id, true)} />
+                <PersonCard person={person(id)} caption={caption(id)} captionLang={locale} active={id === focus.id} onSelect={() => select(id, true)} />
               </li>)}</ul>
             </details>
           </div>
@@ -242,7 +259,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
             <ol className={styles.path} aria-label="People on the connection path" role="list">
               {path.map(({ personId, via }) => <li key={personId}>
                 {via && <div className={styles.pathConnector}><span lang={locale}>{kinshipLabel(via, locale)}</span><span aria-hidden="true">→</span></div>}
-                <PersonCard person={people.get(personId)!} caption="Show on tree" active={personId === focus.id} onSelect={() => select(personId, true)} />
+                <PersonCard person={person(personId)} caption="Show on tree" active={personId === focus.id} onSelect={() => select(personId, true)} />
               </li>)}
             </ol>
             <p className={styles.pathNote}>Each label describes the next person’s relationship to the one before.</p>
@@ -250,6 +267,7 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
         </section>}
         <footer className={styles.footer}>
           {living ? 'Fictional family preview · No invitations are sent and practice changes reset on refresh.' : <>Fictional family preview · <a href="https://commons.wikimedia.org/wiki/File:Solitary_Quercus_robur.jpg">Oak photo by Krzysztof Golik</a>, cropped and color-adjusted · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></>}
+          {' · '}<Link href="/privacy">Privacy</Link>
         </footer>
         <p className="sr-only" role="status">{notice}</p>
       </main>

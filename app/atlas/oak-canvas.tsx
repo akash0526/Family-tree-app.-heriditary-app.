@@ -97,7 +97,8 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
   }, [commit, stop]);
 
   useEffect(() => {
-    const element = viewport.current!;
+    const element = viewport.current;
+    if (!element) return;
     commit({ ...home, zoom: clamp(element.clientWidth / 415, 0.7, 1) }, element);
     const observer = new ResizeObserver(() => {
       stop();
@@ -107,7 +108,10 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
       commit({ ...cameraRef.current, zoom: Math.max(cameraRef.current.zoom, minimum) }, element);
     });
     observer.observe(element);
-    function wheel(event: WheelEvent) {
+    // An arrow, not a `function` declaration: TypeScript only keeps the null check above
+    // for closures created after it, and a hoisted declaration is analysed as if it could
+    // run before the guard.
+    const wheel = (event: WheelEvent) => {
       const prior = cameraRef.current;
       const rect = element.getBoundingClientRect();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
@@ -130,29 +134,43 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
 
   useEffect(() => {
     if (!movement) return;
-    const element = viewport.current!;
+    const element = viewport.current;
+    if (!element) return;
     if ('home' in movement) {
       glide({ ...home, zoom: clamp(element.clientWidth / 415, 0.7, 1) }, element);
     } else {
       const point = 'point' in movement ? movement.point : oakPeople[movement.id];
+    // A movement for a person this layout does not place is ignored rather than centred on
+    // undefined, which would silently destroy the camera position.
       if (point) glide({ ...point, zoom: Math.max(cameraRef.current.zoom, clamp(element.clientWidth / 415, 0.7, 1)) }, element);
     }
   }, [movement, glide]);
 
+  // Every interaction below reads the live viewport. The ref is null before mount and after
+  // unmount, and React can deliver a queued click or focus event in that window; asserting
+  // through it would throw inside an event handler and take the page with it.
+  function view() {
+    return viewport.current;
+  }
+
   function pan(dx: number, dy: number, animate = false) {
+    const element = view();
+    if (!element) return;
     const prior = cameraRef.current;
     const next = { ...prior, x: prior.x + dx / prior.zoom, y: prior.y + dy / prior.zoom };
-    (animate ? glide : commit)(next, viewport.current!);
+    (animate ? glide : commit)(next, element);
   }
 
   function zoom(factor: number) {
+    const element = view();
+    if (!element) return;
     const prior = cameraRef.current;
-    const element = viewport.current!;
     glide(zoomAt(prior, prior.zoom * factor, fitZoom(element), { x: 0, y: 0 }), element);
   }
 
   function overview() {
-    const element = viewport.current!;
+    const element = view();
+    if (!element) return;
     glide({ x: (extent.left + extent.right) / 2, y: (extent.top + extent.bottom) / 2, zoom: fitZoom(element) }, element);
   }
 
@@ -211,7 +229,8 @@ export default function OakCanvas({ movement, renderPerson, onHome, living = fal
 
   function revealOnFocus(event: React.FocusEvent<HTMLDivElement>) {
     if (!(event.target instanceof HTMLElement) || !event.target.matches(':focus-visible')) return;
-    const frame = viewport.current!.getBoundingClientRect();
+    const frame = view()?.getBoundingClientRect();
+    if (!frame) return;
     const node = event.currentTarget.getBoundingClientRect();
     const dx = node.left < frame.left + 8 ? node.left - frame.left - 8 : Math.max(0, node.right - frame.right + 8);
     const dy = node.top < frame.top + 8 ? node.top - frame.top - 8 : Math.max(0, node.bottom - frame.bottom + 8);
