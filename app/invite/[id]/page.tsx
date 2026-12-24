@@ -2,8 +2,9 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { accountAuthClient } from '../../../lib/auth/server';
 import { getAuthSettings } from '../../../lib/auth/settings';
-import { displayNameLimit, inviteDisplayName, inviteId, isDistantRelationship, relationshipOfInviter } from '../../../lib/invitations';
+import { displayNameLimit, inviteDisplayName, inviteExpiryDays, inviteId, isDistantRelationship, viewerRole } from '../../../lib/invitations';
 import type { InviteDetails } from '../../../lib/invitations';
+import { inviteMessages, statusMessage } from '../../../lib/invite-status';
 import { signOut } from '../../account/actions';
 import ProviderButtons from '../../account/provider-buttons';
 import { RelationshipLanguage, RelationshipText } from '../../relationship-language';
@@ -13,15 +14,8 @@ import flow from '../../connections/connections.module.css';
 
 export const metadata: Metadata = { title: 'Private invitation · Family Atlas', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
-function statusMessage(status: string | string[] | undefined) {
-  switch (status) {
-    case 'failed': return 'Sign-in wasn’t completed. Try again.';
-    case 'sign-out-failed': return 'We couldn’t sign you out. Please try again.';
-    case 'invalid': return 'Enter a display name between 1 and 80 characters.';
-    case 'confirm-failed': return 'We couldn’t confirm this invitation. Please try again.';
-    default: return null;
-  }
-}
+/** Invitation links are capabilities; never serve a cached copy of one to another visitor. */
+export const dynamic = 'force-dynamic';
 
 export default async function InvitationPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -33,7 +27,7 @@ export default async function InvitationPage({ params, searchParams }: {
   const user = auth ? (await auth.auth.getUser()).data.user : null;
   const result = auth && user ? await auth.rpc('atlas_read_invite', { p_id: id }) : null;
   const invite = result?.data as InviteDetails | null | undefined;
-  const status = statusMessage((await searchParams).status);
+  const status = statusMessage(inviteMessages, (await searchParams).status);
   const isShareable = invite?.is_shareable;
 
   return <div className={styles.atlas}>
@@ -58,7 +52,16 @@ export default async function InvitationPage({ params, searchParams }: {
           </> : result?.error ? <p className={flow.notice} role="alert">We couldn’t load invitations right now.</p>
             : invite ? <>
               <div className={flow.actionRow}><RelationshipLanguage /></div>
-              <p className={flow.nameTag}><strong>{invite.inviter_name}</strong> invited you to confirm this relationship.<br />Their relationship to you: <strong><RelationshipText term={relationshipOfInviter(invite.relation)} /></strong></p>
+              {/*
+                `relation` is stored from the inviter's point of view ("I'm their parent"),
+                which is exactly what "their relationship to you" needs. The recipient's own
+                role is the mirror, shown underneath via viewerRole(…, false).
+              */}
+              <p className={flow.nameTag}>
+                <strong>{invite.inviter_name}</strong> invited you to confirm this relationship.<br />
+                Their relationship to you: <strong><RelationshipText term={invite.relation} /></strong><br />
+                You are their: <strong><RelationshipText term={viewerRole(invite.relation, false)} /></strong>
+              </p>
               <p className={flow.copy}>If that’s right, confirm below. Your display name and the relationship will be visible to the person who invited you.</p>
               {isDistantRelationship(invite.relation) && <p className={flow.copy}>This confirms only how you and {invite.inviter_name} are related. It won’t add anyone in between or confirm any other relationships.</p>}
               <form action={acceptInvite} className={flow.form}>
@@ -68,7 +71,7 @@ export default async function InvitationPage({ params, searchParams }: {
               </form>
               <div className={flow.actionRow}><Link href="/connections" className={styles.secondary}>Not now</Link></div>
             </> : <>
-              <p className={flow.notice}>This invitation isn’t available to the current account. It may have expired, been used or revoked, or been sent to a different email.</p>
+              <p className={flow.notice}>This invitation isn’t available to the current account. It may have been used, revoked, expired after {inviteExpiryDays} days, or sent to a different email.</p>
               {user.email && <p className={flow.copy}>Signed in as <strong>{user.email}</strong></p>}
               <div className={flow.actionRow}>
                 <form action={signOut}>

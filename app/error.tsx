@@ -23,9 +23,16 @@ export default function Error({
       <main className="error-page" style={{ padding: '3rem', textAlign: 'center', maxWidth: '400px', margin: '0 auto' }}>
         <h1 style={{ marginBottom: '1rem', fontSize: '1.5rem' }}>Something went wrong</h1>
         <p style={{ color: 'var(--muted)', marginBottom: '1.5rem' }}>
-          We&apos;ve been notified. Please try again in a moment.
+          This page hit an unexpected error and nothing was rendered. Nothing has been reported to
+          us automatically — reloading is safe, and if it keeps happening please contact us with
+          the reference below.
         </p>
         <button onClick={reset} className={styles.primary}>Try again</button>
+        {error.digest ? (
+          <p style={{ marginTop: '1rem', fontSize: '0.8rem', color: 'var(--muted)' }}>
+            Reference: <code>{error.digest}</code>
+          </p>
+        ) : null}
         <p style={{ marginTop: '1rem', fontSize: '0.875rem', color: 'var(--muted)' }}>
           Or <Link href="/" className={styles.secondary}>go back to the atlas</Link>
         </p>

@@ -1,7 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import type { CookieMethodsServer } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import type { AuthSettings } from './settings';
+import { cookieAdapter } from './cookies.ts';
+import type { AuthSettings } from './settings.ts';
 
 export function createAuthClient(settings: AuthSettings, adapter: CookieMethodsServer) {
   return createServerClient(settings.supabaseUrl, settings.publishableKey, {
@@ -13,13 +14,8 @@ export function createAuthClient(settings: AuthSettings, adapter: CookieMethodsS
 
 export async function accountAuthClient(settings: AuthSettings, mode: 'read' | 'write') {
   const jar = await cookies();
-  return createAuthClient(settings, {
-    getAll: () => jar.getAll(),
-    // The proxy persists session refreshes before the read-only account page renders.
-    setAll: (changes) => {
-      if (mode === 'write') {
-        for (const { name, value, options } of changes) jar.set(name, value, options);
-      }
-    },
-  });
+  return createAuthClient(settings, cookieAdapter(jar, mode === 'write'));
 }
+
+export { cookieAdapter };
+export type { CookieStore } from './cookies.ts';

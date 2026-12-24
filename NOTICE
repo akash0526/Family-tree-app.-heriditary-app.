@@ -1,0 +1,41 @@
+# Third-party assets and attribution notes
+
+This file records material that is **not** original to this project, so the obligations travel with
+any copy or redistribution of this repository. The project's own licence for its source code has
+not been chosen yet — see `README.md`, "Licence and third-party assets". Until it is, the source is
+all-rights-reserved by default, and `private: true` in `package.json` only prevents an accidental
+publish to npm.
+
+## Photography
+
+- `public/real-oak.webp`
+  - Source: *Solitary Quercus robur* by Krzysztof Golik,
+    <https://commons.wikimedia.org/wiki/File:Solitary_Quercus_robur.jpg>
+  - Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+    <https://creativecommons.org/licenses/by-sa/4.0/>
+  - Modifications: resized, colour-adjusted toward the Atlas palette, and displayed through a
+    cropped/layered composition in `app/atlas/oak-canvas.tsx`. The derivative work is therefore
+    itself CC BY-SA 4.0 and must carry the same licence and this credit.
+  - Attribution currently rendered in the product: the Atlas footer links the file name to the
+    Wikimedia page and the licence, and the Atlas document description states the same. Keep both
+    when redistributing the image or a build that embeds it.
+
+## Fonts and icons
+
+- Interface glyphs are inline SVG written for this project; `public/` holds only the photograph.
+- Typography uses system font stacks only; no font files are bundled or downloaded at runtime, so
+  there are no additional font licences to carry.
+
+## Software
+
+- No source is vendored from other projects. Runtime dependencies are declared in `package.json`
+  and installed from the npm registry under their own licences; the full tree is pinned in
+  `package-lock.json`. Review those licences again before distributing binaries or a hosted build.
+- The fictional genealogical dataset in `lib/` (the Hart, Wren and Reed families) and the `atlasTree`
+  fixture are invented for demonstration. Any resemblance to a real family is coincidental; do not
+  replace it with real client data without a separate agreement.
+
+## If you add material
+
+Record it here with: the file path, what it is derived from, the upstream author, the exact licence,
+any modifications you made, and where attribution is shown in the product.

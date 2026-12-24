@@ -1,20 +1,14 @@
+import { parseOrigin } from '../origin.ts';
+
 export const socialProviders = { google: 'Google', facebook: 'Facebook' } as const;
 export type SocialProvider = keyof typeof socialProviders;
 export const accountCacheControl = 'private, no-store';
 
-function parseOrigin(value: string | undefined) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) return null;
-    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
-    return url;
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * Reads only server-side environment values. `APP_ORIGIN` is shared with the sitemap and
+ * robots.txt through lib/origin.ts, so one variable can no longer produce two different
+ * public origins.
+ */
 export function getAuthSettings(env: Readonly<Record<string, string | undefined>> = process.env) {
   const app = parseOrigin(env.APP_ORIGIN);
   const supabase = parseOrigin(env.SUPABASE_URL);
