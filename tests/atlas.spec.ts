@@ -61,20 +61,39 @@ test('pans both axes, zooms, and resets view', async ({ page, isMobile }) => {
     const frame = (await tree.boundingBox())!;
     return { x: person.x - frame.x, y: person.y - frame.y };
   };
-  const origin = await relative();
+  /**
+   * Wait until the view has genuinely stopped moving.
+   *
+   * `Zoom level` is committed on every frame of the 420ms ease, and a trip home barely changes
+   * zoom at all, so waiting on the percentage alone returns while the pan is still in flight —
+   * the baseline was then a mid-animation position that no gesture can ever land on again. Two
+   * identical consecutive reads means the camera is at rest. The comparisons below stay exact:
+   * this removes a race in when the expectation is captured, not any of its precision.
+   */
+  const atRest = async () => {
+    let previous = await relative();
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      await page.waitForTimeout(60);
+      const now = await relative();
+      if (now.x === previous.x && now.y === previous.y) return now;
+      previous = now;
+    }
+    return previous;
+  };
+  const origin = await atRest();
   await page.getByRole('button', { name: 'Move right' }).click();
   await expect.poll(async () => (await relative()).x).toBeLessThan(origin.x - 10);
   await page.getByRole('button', { name: 'Move down' }).click();
   await expect.poll(async () => (await relative()).y).toBeLessThan(origin.y - 10);
   await page.getByRole('button', { name: 'Back to me' }).click();
-  await expect.poll(relative).toEqual(origin);
+  await expect.poll(atRest, { timeout: 15_000 }).toEqual(origin);
   await expect.poll(async () => (await mira.boundingBox())?.width).toBeCloseTo(start.width, 0);
 
   await tree.focus();
   await page.keyboard.press('ArrowLeft');
   await expect.poll(async () => (await relative()).x).toBeGreaterThan(origin.x + 10);
   await page.getByRole('button', { name: 'Back to me' }).click();
-  await expect.poll(relative).toEqual(origin);
+  await expect.poll(atRest, { timeout: 15_000 }).toEqual(origin);
   if (!isMobile) {
     await tree.scrollIntoViewIfNeeded();
     const frame = (await tree.boundingBox())!;
