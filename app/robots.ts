@@ -1,13 +1,20 @@
 import { MetadataRoute } from 'next';
+import { siteOrigin } from '../lib/origin';
 
+/**
+ * `/privacy` is a real, indexable page and must be allowed here; the account, connection
+ * and invitation routes stay disallowed because their URLs carry a UUID that is itself a
+ * capability. The sitemap line is omitted when no origin is configured instead of pointing
+ * crawlers at localhost.
+ */
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const origin = siteOrigin();
   return {
     rules: {
       userAgent: '*',
-      allow: ['/', '/living-tree', '/builder'],
+      allow: ['/', '/living-tree', '/builder', '/privacy'],
       disallow: ['/account', '/connections', '/invite/', '/auth/', '/api/'],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    ...(origin ? { sitemap: `${origin}/sitemap.xml` } : {}),
   };
 }
