@@ -12,8 +12,10 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/family-tree.test.mts tests/atlas.test.mts tests/kinship.test.mts tests/auth-settings.test.mts tests/invitations-db.test.mts",
-    "test:e2e": "playwright test"
+    "test": "node --experimental-strip-types --test \"tests/*.test.mts\"",
+    "test:e2e": "playwright test",
+    "test:e2e:auth": "ATLAS_TEST_AUTH=1 playwright test",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
