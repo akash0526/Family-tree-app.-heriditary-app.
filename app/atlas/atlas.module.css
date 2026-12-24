@@ -34,6 +34,12 @@
 .primary:hover { background: var(--violet-dark); }
 .secondary svg, .primary svg { width: 16px; height: 16px; }
 
+/* Destructive confirmations. Red is deliberate: --violet reads as the page's normal action. */
+.danger { color: #fff; background: #a42924; border-color: #a42924; }
+.danger:hover { background: #8a211d; }
+.confirmActions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.confirmNote { margin: 0 0 8px; color: #7b1f1b; font-size: .8rem; font-weight: 650; }
+
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); gap: 22px; align-items: end; padding: 35px 0 24px; }
 .eyebrow, .sectionLabel { color: var(--violet-ink); font-weight: 760; font-size: .72rem; text-transform: uppercase; letter-spacing: .095em; }
 .eyebrow { display: flex; align-items: center; gap: 7px; }

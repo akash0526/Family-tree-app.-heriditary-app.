@@ -1,25 +1,23 @@
 'use server';
 
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { accountAuthClient } from '../../lib/auth/server';
 import { getAuthSettings } from '../../lib/auth/settings';
-import { displayNameLimit, inviteId, invitePath, relationshipKinds, sanitizeDisplayName } from '../../lib/invitations';
+import { emailLimit, inviteId, invitePath, relationshipKinds, sanitizeDisplayName } from '../../lib/invitations';
+import type { RelationshipKind } from '../../lib/invitations';
+import { acceptInviteErrors, createInviteErrors, outcomeForError, redirectFor } from '../../lib/invite-status';
+import { createRateLimiter, inviteRateLimit } from '../../lib/rate-limit';
 
-// Simple in-memory rate limiter (resets on server restart)
-const inviteAttempts = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const record = inviteAttempts.get(ip);
-  if (!record || now > record.resetAt) {
-    inviteAttempts.set(ip, { count: 1, resetAt: now + 60_000 }); // 1 per minute
-    return true;
-  }
-  if (record.count >= 5) return false; // max 5 per minute
-  record.count++;
-  return true;
-}
+/**
+ * Per-account, not per-address: creating an invitation already requires a signed-in user,
+ * so the user id is both unspoofable and the correct unit of abuse. The previous limiter
+ * keyed on `x-forwarded-for` *before* authentication — a header a client controls unless
+ * the ingress rewrites it — and let anonymous traffic grow an unbounded Map.
+ *
+ * It is still only per process. The authoritative ceiling is `openInviteCap`, enforced in
+ * atlas_private, so invitations cannot accumulate across instances either.
+ */
+const invites = createRateLimiter(inviteRateLimit);
 
 async function requireUser() {
   const settings = getAuthSettings();
@@ -27,71 +25,81 @@ async function requireUser() {
   const auth = await accountAuthClient(settings, 'write');
   const { data: { user } } = await auth.auth.getUser();
   if (!user) redirect('/account');
-  return auth;
+  return { auth, userId: user.id };
 }
 
-function field(form: FormData, key: string) {
+/** Create and revoke actions always answer on /connections, so both targets resolve there. */
+const connectionsPages = { connections: '/connections', invite: '/connections' } as const;
+
+function guardedName(form: FormData) {
+  const value = form.get('display-name');
+  return sanitizeDisplayName(typeof value === 'string' ? value : '') || null;
+}
+
+function guardedRelation(form: FormData): RelationshipKind | null {
+  return relationshipKinds.find((kind) => kind === form.get('relation')) ?? null;
+}
+
+function guardedField(form: FormData, key: string) {
   const value = form.get(key);
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === 'string' ? value : '';
 }
 
+/**
+ * Email syntax is intentionally not validated here. `atlas_create_invite` owns the single
+ * authoritative rule (length, shape, not-your-own-address) and raises 22023; the old
+ * `includes('@') && includes('.')` check disagreed with that regex and created a second
+ * place for the two to drift apart. Only cheap shape limits stay here, so a request that
+ * cannot succeed never reaches the database.
+ */
 export async function createInvite(form: FormData) {
-  // Rate limiting by IP
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!checkRateLimit(ip)) {
-    redirect('/connections?status=rate-limited');
-  }
+  const { auth, userId } = await requireUser();
+  if (!invites.check(userId).allowed) redirect('/connections?status=rate-limited');
 
-  const auth = await requireUser();
-  const name = sanitizeDisplayName(field(form, 'display-name'));
-  const email = field(form, 'recipient-email').toLowerCase();
-  const relation = relationshipKinds.find((kind) => kind === form.get('relation'));
-
-  if (!name || name.length > displayNameLimit || !email || email.length > 254 || !relation) {
-    redirect('/connections?status=invalid');
-  }
-  if (!email.includes('@') || !email.includes('.')) {
-    redirect('/connections?status=invalid');
-  }
+  const name = guardedName(form);
+  const relation = guardedRelation(form);
+  const email = guardedField(form, 'recipient-email').trim().toLowerCase();
+  if (!name || !relation || !email || email.length > emailLimit) redirect('/connections?status=invalid');
 
   const { data, error } = await auth.rpc('atlas_create_invite', { p_email: email, p_relation: relation, p_name: name });
-  if (error?.code === '23505') redirect('/connections?status=duplicate');
-  if (error?.code === '22023') redirect('/connections?status=invalid');
-  if (error?.code === '42501') redirect('/connections?status=email');
   const id = inviteId(data);
-  if (error || !id) redirect('/connections?status=failed');
+  if (error || !id) redirect(redirectFor(outcomeForError(error, createInviteErrors), connectionsPages));
   redirect(`/connections?issued=${id}#invite-${id}`);
 }
 
 export async function createShareableInvite(form: FormData) {
-  // Rate limiting by IP
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!checkRateLimit(ip)) {
-    redirect('/connections?status=rate-limited');
-  }
+  const { auth, userId } = await requireUser();
+  if (!invites.check(userId).allowed) redirect('/connections?status=rate-limited');
 
-  const auth = await requireUser();
-  const name = sanitizeDisplayName(field(form, 'display-name'));
-  const relation = relationshipKinds.find((kind) => kind === form.get('relation'));
-
-  if (!name || name.length > displayNameLimit || !relation) {
-    redirect('/connections?status=invalid');
-  }
+  const name = guardedName(form);
+  const relation = guardedRelation(form);
+  if (!name || !relation) redirect('/connections?status=invalid');
 
   const { data, error } = await auth.rpc('atlas_create_shareable_invite', { p_relation: relation, p_name: name });
-  if (error?.code === '22023') redirect('/connections?status=invalid');
-  if (error?.code === '42501') redirect('/connections?status=email');
   const id = inviteId(data);
-  if (error || !id) redirect('/connections?status=failed');
+  if (error || !id) redirect(redirectFor(outcomeForError(error, createInviteErrors), connectionsPages));
   redirect(`/connections?issued=${id}#invite-${id}`);
 }
 
+/** Revoking a link that is not yours, or not open, returns false rather than raising. */
 export async function revokeInvite(form: FormData) {
-  const auth = await requireUser();
+  const { auth } = await requireUser();
   const id = inviteId(form.get('invitation'));
-  if (!id) redirect('/connections?status=failed');
+  if (!id) redirect('/connections?status=invalid');
   const { data, error } = await auth.rpc('atlas_revoke_invite', { p_id: id });
   redirect(error || !data ? '/connections?status=failed' : '/connections?status=revoked');
+}
+
+/**
+ * Either side of a confirmed pair may dissolve it. Without this, the privacy page's promise
+ * to "revoke any connection anytime" had no implementation behind it.
+ */
+export async function revokeConnection(form: FormData) {
+  const { auth } = await requireUser();
+  const id = inviteId(form.get('connection'));
+  if (!id) redirect('/connections?status=invalid');
+  const { data, error } = await auth.rpc('atlas_revoke_connection', { p_id: id });
+  redirect(error || !data ? '/connections?status=failed' : '/connections?status=removed');
 }
 
 export async function acceptInvite(form: FormData) {
@@ -103,11 +111,13 @@ export async function acceptInvite(form: FormData) {
   const auth = await accountAuthClient(settings, 'write');
   const { data: { user } } = await auth.auth.getUser();
   if (!user) redirect(destination);
-  const name = sanitizeDisplayName(field(form, 'display-name'));
-  if (!name || name.length > displayNameLimit) redirect(`${destination}?status=invalid`);
+
+  const name = guardedName(form);
+  if (!name) redirect(`${destination}?status=invalid`);
   const { data, error } = await auth.rpc('atlas_accept_invite', { p_id: id, p_name: name });
-  if (error?.code === '23505') redirect('/connections?status=already-connected');
-  if (error) redirect(`${destination}?status=confirm-failed`);
-  if (!data) redirect(destination);
+  if (error) redirect(redirectFor(outcomeForError(error, acceptInviteErrors), { connections: '/connections', invite: destination }));
+  // false means the link was not open for this account: used, revoked, expired, or sent to
+  // a different address. Say so instead of redrawing the page with no explanation.
+  if (!data) redirect(`${destination}?status=expired`);
   redirect('/connections?status=connected');
 }
