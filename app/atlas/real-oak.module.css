@@ -107,3 +107,33 @@
   .shadow { stroke: Canvas; }
   .node button[aria-current] { border-color: Highlight; }
 }
+
+/* ------------------------------------------------------------------------- *
+ * Visual treatments, driven by lib/tree-look.ts. `paper` deliberately has no
+ * rules below: it must render exactly as this file did before the looks existed.
+ * ------------------------------------------------------------------------- */
+
+/* Only the properties the looks actually animate. A blanket `transition: all` on a card
+   that also changes width at three zoom levels makes the canvas feel like jelly. */
+.node { transition: opacity .38s ease, filter .38s ease; }
+
+.viewport[data-look="depth"] .node[data-near="far"] { filter: blur(2.1px) saturate(.7); opacity: .72; }
+.viewport[data-look="depth"] .node[data-near="near"] { filter: blur(.65px) saturate(.92); opacity: .92; }
+.viewport[data-look="depth"] .node[data-near="here"] { filter: none; opacity: 1; }
+
+.viewport[data-look="spotlight"] .node[data-near="far"] { opacity: .45; filter: saturate(.6); }
+.viewport[data-look="spotlight"] .node[data-near="near"] { opacity: .84; }
+
+/* Scene-space, so the pool of light scales with the tree instead of drifting off the person
+   it is supposed to be on. Under the cards (z-index 2), over the photo. */
+.spotlight { position: absolute; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%; pointer-events: none; z-index: 1; mix-blend-mode: soft-light; background: radial-gradient(circle, rgba(255,250,232,.72) 0%, rgba(255,248,226,.3) 36%, rgba(255,248,226,0) 70%); animation: pool .55s ease-out; }
+@keyframes pool { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+
+/* The route the visitor has already taken, drawn under the people like ink on a map. */
+.ink { fill: none; stroke: rgba(255,252,240,.7); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 13 9; filter: drop-shadow(0 1px 2px rgba(16,28,18,.45)); animation: inkDraw .8s ease-out; }
+@keyframes inkDraw { from { stroke-dashoffset: 96; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .node { transition: none; }
+  .spotlight, .ink { animation: none; }
+}

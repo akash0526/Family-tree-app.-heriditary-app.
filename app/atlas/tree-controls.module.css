@@ -1,0 +1,52 @@
+/* Shared with the atlas theme (var(--violet), --lavender, --border, --card, --subtle). */
+
+.picker { display: grid; gap: 8px; margin: 2px 0 12px; padding: 12px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.pickerHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.pickerTitle { font-size: .7rem; font-weight: 780; text-transform: uppercase; letter-spacing: .09em; color: var(--violet-ink); }
+.pickerLine { font-size: .84rem; color: var(--subtle); line-height: 1.4; flex: 1 1 220px; }
+.modes { display: flex; flex-wrap: wrap; gap: 7px; }
+.mode { display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--canvas); font-size: .82rem; font-weight: 700; color: var(--text); cursor: pointer; transition: background .16s ease, border-color .16s ease, color .16s ease; }
+.mode:hover { background: var(--lavender); }
+.mode input { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.mode input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.modeOn { background: var(--violet); border-color: var(--violet); color: #fff; }
+.modeOn:hover { background: var(--violet-dark); }
+
+/* Rails: narrow column beside the canvas on wide screens, a wrapped strip below it on phones. */
+.rail, .stops { list-style: none; display: flex; gap: 6px; margin: 0 0 12px; padding: 0; flex-wrap: wrap; }
+.rail button, .stops button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 5px 11px 5px 7px; border: 1px solid var(--border); border-radius: 11px; background: var(--card); color: var(--text); font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
+.rail button:hover, .stops button:hover { background: var(--lavender); }
+.rail button[data-on], .stops button[data-on] { border-color: var(--violet); background: var(--lavender); box-shadow: inset 3px 0 0 var(--violet); }
+.railDot { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--canvas); border: 1px solid var(--border); font-size: .72rem; font-weight: 760; color: var(--violet-ink); }
+button[data-on] .railDot { background: var(--violet); border-color: var(--violet); color: #fff; }
+.railText { display: grid; gap: 1px; min-width: 0; }
+.railText strong { font-weight: 720; }
+.railText small { color: var(--subtle); font-size: .74rem; overflow-wrap: anywhere; }
+
+.thread { display: grid; gap: 7px; margin: 0 0 12px; }
+.threadLine { margin: 0; font-size: .84rem; font-weight: 660; color: var(--violet-ink); }
+.stops { margin-bottom: 0; }
+
+.gauge { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.gaugeBars { display: flex; gap: 3px; flex: none; }
+.gaugeBars span { width: 16px; height: 6px; border-radius: 3px; background: var(--border); }
+.gaugeBars span[data-on] { background: var(--violet); }
+.gaugeText { display: grid; gap: 1px; margin: 0; font-size: .82rem; }
+.gaugeText strong { color: var(--violet-ink); font-weight: 740; }
+.gaugeText small { color: var(--subtle); }
+
+.trail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 12px; }
+.trailLabel { font-size: .7rem; font-weight: 780; text-transform: uppercase; letter-spacing: .08em; color: var(--subtle); }
+.trail ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; }
+.trail button { min-height: 32px; padding: 4px 10px; border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--subtle); font: inherit; font-size: .78rem; font-weight: 660; cursor: pointer; }
+.trail button:hover { background: var(--lavender); color: var(--violet-ink); border-style: solid; }
+.trail button[data-newest] { border-style: solid; color: var(--violet-ink); background: var(--lavender); }
+
+.landed { margin: 0 0 12px; padding: 9px 12px; border-left: 3px solid var(--violet); border-radius: 0 9px 9px 0; background: var(--lavender); font-size: .86rem; color: var(--violet-ink); }
+.landed strong { font-weight: 760; }
+.landed span { font-style: normal; }
+
+@media (min-width: 900px) {
+  .rail { flex-direction: column; }
+  .rail button { width: 100%; }
+}

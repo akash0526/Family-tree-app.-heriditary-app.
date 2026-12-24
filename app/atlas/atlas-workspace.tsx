@@ -6,6 +6,13 @@ import type { FormEvent } from 'react';
 import { findConnection, neighborsOf, sampleAtlas } from '../../lib/atlas';
 import type { AtlasPerson, Hop } from '../../lib/atlas';
 import { deriveKinships, formatKinship, kinshipLabel } from '../../lib/kinship';
+import { anchorBand, bandTitle, buildThread, depthFor, generationBands, pushTrail, scrollOptions, stepBand, stepThread, threadLine } from '../../lib/tree-motion';
+import { lookOptions } from '../../lib/tree-look';
+import type { Depth, Thread } from '../../lib/tree-motion';
+import { DepthGauge, GenerationRail, LandedLine, ScrollModePicker, ThreadRail, TrailStrip, useScrollMode } from './scroll-ui';
+import { TreeLookPicker, useTreeLook } from './look-ui';
+import { extendInk } from '../../lib/tree-look';
+import type { ScrollMode } from '../../lib/tree-motion';
 import type { KinshipLocale } from '../../lib/kinship';
 import { invitationKey, invitationPoint, isDistant } from '../../lib/living-branches';
 import { RelationshipLanguage, useRelationshipLanguage } from '../relationship-language';
@@ -15,6 +22,7 @@ import InviteDemo from './invite-demo';
 import OakCanvas from './oak-canvas';
 import type { Movement } from './oak-canvas';
 import styles from './atlas.module.css';
+import scroll from './tree-controls.module.css';
 import oak from './real-oak.module.css';
 import livingStyles from './living-tree.module.css';
 
@@ -38,18 +46,34 @@ function person(id: string): AtlasPerson {
   return people.get(id) ?? unknownPerson;
 }
 const relationshipsToViewer = new Map(sampleAtlas.people.map(({ id }) => [id, deriveKinships(sampleAtlas, startingPerson, id)]));
+/** The generation stops come from the canvas layout, so they move with it. */
+const bands = generationBands();
+const anchorIndex = anchorBand(bands, startingPerson);
 type Trace = { path: Hop[] | null; error?: string };
 
 function Avatar({ person }: { person: AtlasPerson }) {
   return <span className={styles.avatar} aria-hidden="true">{person.initials}</span>;
 }
 
-function PersonCard({ person, caption, captionLang = 'en', active, onSelect }: {
-  person: AtlasPerson; caption: string; captionLang?: KinshipLocale; active?: boolean; onSelect: () => void;
+/**
+ * `reveal` is the peel-mode ladder: 0 initials only, 1 a first name, 2 the full name, 3 the
+ * name plus how this person relates to the anchor. The accessible name always keeps the full
+ * name, so collapsing the card for distance never hides who a button is.
+ */
+function PersonCard({ person, caption, captionLang = 'en', active, onSelect, reveal = 3 }: {
+  person: AtlasPerson; caption: string; captionLang?: KinshipLocale; active?: boolean; onSelect: () => void; reveal?: number;
 }) {
-  return <button type="button" className={styles.personCard} aria-current={active ? 'true' : undefined} onClick={onSelect}>
+  const shown = reveal === 0 ? '' : reveal === 1 ? person.name.split(' ')[0] : person.name;
+  // Only the two most distant levels hide the full name, and only they need to put it back for
+  // assistive tech. Setting `aria-label` at the default level would replace the visible
+  // "Name + relationship" name that the browser tests (and a screen reader user) rely on.
+  const partial = reveal <= 1;
+  return <button type="button" className={styles.personCard} aria-current={active ? 'true' : undefined}
+    aria-label={partial ? person.name : undefined} onClick={onSelect}>
     <Avatar person={person} />
-    <span className={styles.cardText}><strong>{person.name}</strong><small lang={captionLang}>{caption}</small></span>
+    <span className={styles.cardText}>
+      <strong>{shown}</strong>{reveal >= 2 && <small lang={captionLang}>{caption}</small>}
+    </span>
   </button>;
 }
 
@@ -60,6 +84,15 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
   const [recentKinds, setRecentKinds] = useState<Record<string, InvitationKind>>({});
   const [inviteModal, setInviteModal] = useState<'compose' | 'status' | null>(null);
   const [movement, setMovement] = useState<Movement | null>(null);
+  const [mode, setMode] = useScrollMode();
+  const [band, setBand] = useState(anchorIndex);
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [step, setStep] = useState(0);
+  const [depth, setDepth] = useState<Depth>(() => depthFor(1));
+  const [trail, setTrail] = useState<string[]>([startingPerson]);
+  const [landed, setLanded] = useState<string | null>(null);
+  const [look, setLook] = useTreeLook();
+  const [ink, setInk] = useState<string[]>([startingPerson]);
   const [finderOpen, setFinderOpen] = useState(false);
   const [from, setFrom] = useState('mira');
   const [to, setTo] = useState('sam');
@@ -90,10 +123,63 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
     if (path) resultHeading.current?.focus();
   }, [path]);
 
+  const nameOf = (id: string) => person(id).name;
+
   function backToMe() {
     setSelected(startingPerson);
+    setTrail((previous) => pushTrail(previous, startingPerson));
+    setInk((previous) => extendInk(previous, startingPerson));
     setMovement({ home: true });
     setNotice('Back to Mira Wren.');
+  }
+
+  /** Generation stops: the rail owns the index, the canvas turns it into a camera. */
+  function goToBand(at: number) {
+    const next = stepBand(at, 0, bands.length);
+    setBand(next);
+    setMovement({ band: bands[next] });
+    const title = bandTitle(next, bands.length, anchorIndex);
+    setNotice(`${title.eyebrow} · ${title.relation}: ${bands[next].ids.map(nameOf).join(', ')}.`);
+  }
+
+  /** A thread always starts from the anchor person, which is whose family this preview is. */
+  function threadTo(target: string, history: readonly string[]): Thread | null {
+    const other = target === startingPerson ? history.find((known) => known !== startingPerson) ?? target : target;
+    return buildThread(sampleAtlas, startingPerson, other);
+  }
+
+  function goToStep(at: number, route = thread) {
+    if (!route) return;
+    const next = stepThread(at, 0, route.hops.length);
+    const hop = route.hops[next];
+    if (!hop) return;
+    setStep(next);
+    setMovement({ id: hop.personId });
+    setThread(route);
+    const ahead = route.hops[next + 1];
+    setNotice(threadLine(route, next, nameOf, hop.via ? kinshipLabel(hop.via, locale) : null, ahead ? nameOf(ahead.personId) : null));
+  }
+
+  /** One wheel notch, or one ↑/↓. */
+  function scrollStep(delta: number) {
+    if (mode === 'generations') goToBand(band + delta);
+    else if (mode === 'thread') goToStep(step + delta, thread ?? threadTo(selected, trail));
+  }
+
+  function chooseMode(next: ScrollMode) {
+    setMode(next);
+    setLanded(null);
+    // Announced, because a control that silently changes what a gesture does is invisible to
+    // anyone not watching the canvas.
+    const option = scrollOptions.find((entry) => entry.id === next);
+    if (option) setNotice(`${option.label}. ${option.line}`);
+    if (next === 'generations') { setBand(band); setMovement({ band: bands[band] }); }
+    else if (next === 'thread') {
+      const route = threadTo(selected, trail);
+      setThread(route);
+      setStep(0);
+      if (route) goToStep(0, route);
+    } else setThread(null);
   }
 
   function runTrace(event: FormEvent<HTMLFormElement>) {
@@ -115,13 +201,19 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
 
   function select(id: string, returnToMap = false) {
     setSelected(id);
+    const history = pushTrail(trail, id);
+    setTrail(history);
+    setInk((previous) => extendInk(previous, id));
+    // In thread mode, picking someone reroutes the walk: the thread is always between the
+    // anchor and the person you are actually looking at.
+    if (mode === 'thread') { const route = threadTo(id, history); setThread(route); setStep(0); }
     setMovement({ id });
     setNotice(`Viewing ${person(id).name}.`);
     if (returnToMap) mapHeading.current?.focus();
   }
 
   return (
-    <div className={`${styles.atlas} ${oak.theme}${living ? ` ${livingStyles.theme}` : ''}`}>
+    <div className={`${styles.atlas} ${oak.theme}${living ? ` ${livingStyles.theme}` : ''}`} data-look={look}>
       {living && inviteModal && <InviteDemo anchorName={focus.name} initialKind={inviteKind}
         parents={namesFor('parent')} knownChildren={namesFor('child')}
         invitation={inviteModal === 'status' ? invite : undefined}
@@ -189,14 +281,34 @@ export default function AtlasWorkspace({ living = false }: { living?: boolean })
                 <button type="button" className={`${styles.secondary} ${oak.profileLink}`} onClick={() => profileHeading.current?.focus()}>About {focus.name} <span aria-hidden="true">↓</span></button>
               </div>
             </div>
-            <OakCanvas movement={movement} onHome={backToMe} living={living} marker={living ? {
+            {!living && <>
+              <ScrollModePicker value={mode} onChange={chooseMode} />
+              <TreeLookPicker value={look} onChange={(next) => {
+                setLook(next);
+                const option = lookOptions.find((entry) => entry.id === next);
+                if (option) setNotice(`${option.label}. ${option.line}`);
+              }} />
+            </>}
+            <OakCanvas movement={movement} onHome={backToMe} living={living} mode={living ? 'free' : mode} look={living ? 'paper' : look} focus={focus.id} ink={living ? undefined : ink}
+              onStep={scrollStep} onView={(view) => { setDepth(view.depth); setLanded(view.nearest); }} onRest={(nearest) => setLanded(nearest)}
+              renderPerson={(id) => <PersonCard person={person(id)} caption={caption(id)} captionLang={locale}
+                active={id === focus.id} reveal={living || mode !== 'peel' ? 3 : depth.reveal} onSelect={() => select(id)} />}
+              marker={living ? {
               anchor, position: slot, confirmedDirect: invite?.status === 'confirmed' && !isDistant(invite.kind),
               content: <button type="button" data-status={invite?.status} onClick={() => setInviteModal(invite ? 'status' : 'compose')}>
                 {invite ? <>{invite.name}<small>{invite.status === 'pending' ? 'Practice invite pending' : isDistant(invite.kind) ? 'Claimed · links unconfirmed' : 'Claimed in preview'}</small></> : <span lang={locale}>{kinshipLabel(inviteKind, locale)}</span>}
               </button>,
-            } : undefined} renderPerson={(id) =>
-              <PersonCard person={person(id)} caption={caption(id)} captionLang={locale} active={id === focus.id} onSelect={() => select(id)} />
-            } />
+            } : undefined} />
+            {!living && <>
+              {mode === 'generations' && <GenerationRail bands={bands} index={band} anchor={anchorIndex} name={nameOf} onJump={goToBand} />}
+              {mode === 'thread' && (thread
+                ? <ThreadRail stops={thread.hops.map(({ personId }) => nameOf(personId))} index={step} onJump={(at) => goToStep(at)}
+                    line={threadLine(thread, step, nameOf, thread.hops[step]?.via ? kinshipLabel(thread.hops[step].via, locale) : null, thread.hops[step + 1] ? nameOf(thread.hops[step + 1].personId) : null)} />
+                : <p className={scroll.landed}>There is no recorded link between {viewerName} and {focus.name} in this preview, so there is no thread to follow. Pick someone else.</p>)}
+              {mode === 'inertia' && <LandedLine name={landed ? nameOf(landed) : null} relation={landed ? caption(landed) : null} />}
+              {mode === 'peel' && <DepthGauge depth={depth} />}
+              <TrailStrip ids={trail} name={nameOf} onSelect={(id) => select(id, true)} />
+            </>}
           </section>
 
           <div className={oak.side}>

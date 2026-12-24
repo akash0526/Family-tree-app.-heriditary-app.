@@ -151,3 +151,15 @@
   .lines path { stroke: CanvasText; }
   .personCard[aria-current] { border: 2px solid Highlight; }
 }
+
+/* Living type: panels ease in on scroll using the browser's own scroll timeline, so there is no
+   animation library and no JS scroll listener. Both guards matter — `@supports` for browsers
+   without `animation-timeline`, and the media query because motion that follows scrolling is
+   exactly what vestibular triggers react to. With neither, the page is simply the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .atlas[data-look="living"] .panel { animation: atlasReveal linear both; animation-timeline: view(); animation-range: entry 4% cover 24%; }
+    .atlas[data-look="living"] .eyebrow { animation: atlasReveal linear both; animation-timeline: view(); animation-range: entry 0% cover 18%; }
+    @keyframes atlasReveal { from { opacity: .3; translate: 0 18px; } to { opacity: 1; translate: none; } }
+  }
+}
